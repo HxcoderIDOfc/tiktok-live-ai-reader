@@ -157,6 +157,7 @@
           </a>
           <button id="toggleAudioBtn" type="button">Audio Dashboard: MATI</button>
         </div>
+        <button id="keepAliveBtn" type="button" class="secondary">Mode Redfinger / Background: MATI</button>
         <div style="font-size: 12px; color: var(--muted);">
           Masukkan URL overlay ke OBS sebagai <b>Browser Source</b> (lebar 520, tinggi 240).
         </div>
@@ -188,10 +189,42 @@
     document.getElementById("openOverlayLink").href = overlayUrl;
 
     let dashboardAudioEnabled = false;
+    let keepAliveEnabled = false;
     const audioQueue = [];
     let isPlaying = false;
     let wakeLock = null;
     const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    const keepAliveAudio = new Audio(SILENT_WAV);
+    keepAliveAudio.loop = true;
+    keepAliveAudio.volume = 0.01;
+
+    function startKeepAlive() {
+      keepAliveEnabled = true;
+      keepAliveAudio.play().catch(() => {});
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: "TikTok LIVE AI Reader",
+          artist: "Background Audio Keep-Alive",
+        });
+        navigator.mediaSession.playbackState = "playing";
+      }
+      document.getElementById("keepAliveBtn").textContent = "Mode Redfinger / Background: NYALA";
+      enableWakeLock();
+    }
+
+    function stopKeepAlive() {
+      keepAliveEnabled = false;
+      keepAliveAudio.pause();
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.playbackState = "none";
+      }
+      document.getElementById("keepAliveBtn").textContent = "Mode Redfinger / Background: MATI";
+    }
+
+    document.getElementById("keepAliveBtn").addEventListener("click", () => {
+      if (keepAliveEnabled) stopKeepAlive();
+      else startKeepAlive();
+    });
 
     async function enableWakeLock() {
       if ("wakeLock" in navigator && !wakeLock) {
@@ -213,12 +246,13 @@
       dashboardAudioEnabled = !dashboardAudioEnabled;
       toggleAudioBtn.textContent = dashboardAudioEnabled ? "Audio Dashboard: NYALA" : "Audio Dashboard: MATI";
       if (dashboardAudioEnabled) {
-        const silent = new Audio(SILENT_WAV);
-        silent.play().catch(() => {});
-        enableWakeLock();
-      } else if (wakeLock) {
-        wakeLock.release().catch(() => {});
-        wakeLock = null;
+        startKeepAlive();
+      } else {
+        stopKeepAlive();
+        if (wakeLock) {
+          wakeLock.release().catch(() => {});
+          wakeLock = null;
+        }
       }
     });
 

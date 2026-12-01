@@ -87,6 +87,9 @@
     let playing = false;
     let wakeLock = null;
     const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    const keepAliveAudio = new Audio(SILENT_WAV);
+    keepAliveAudio.loop = true;
+    keepAliveAudio.volume = 0.01;
 
     async function enableWakeLock() {
       if ("wakeLock" in navigator && !wakeLock) {
@@ -99,8 +102,14 @@
 
     unlockBtn.addEventListener("click", () => {
       unlockBtn.style.display = "none";
-      const a = new Audio(SILENT_WAV);
-      a.play().catch(() => {});
+      keepAliveAudio.play().catch(() => {});
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: "TikTok LIVE AI Overlay",
+          artist: "Background Audio Keep-Alive",
+        });
+        navigator.mediaSession.playbackState = "playing";
+      }
       enableWakeLock();
       playNext();
     });
