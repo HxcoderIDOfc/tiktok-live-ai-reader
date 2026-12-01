@@ -33,7 +33,7 @@ class ConnectRequest(BaseModel):
 
 class SettingsUpdate(BaseModel):
     mode: Literal["ai_questions", "read_all_plus_ai", "tts_only"] | None = None
-    tts_provider: Literal["edge", "fish_audio"] | None = None
+    tts_provider: Literal["fish_audio", "gtts", "edge"] | None = None
     voice: str | None = None
     cooldown_seconds: int | None = None
     read_username: bool | None = None

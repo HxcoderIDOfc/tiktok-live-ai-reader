@@ -1,7 +1,9 @@
+import asyncio
 import base64
 import io
 import edge_tts
 import httpx
+from gtts import gTTS
 
 from app.config import settings
 
@@ -12,7 +14,10 @@ async def _edge_tts_mp3(text: str, voice: str) -> bytes:
     async for chunk in communicate.stream():
         if chunk["type"] == "audio":
             buffer.write(chunk["data"])
-    return buffer.getvalue()
+    data = buffer.getvalue()
+    if not data:
+        raise RuntimeError("Edge-TTS menghasilkan audio kosong.")
+    return data
 
 
 async def _fish_audio_mp3(text: str) -> bytes:
@@ -35,21 +40,43 @@ async def _fish_audio_mp3(text: str) -> bytes:
         return resp.content
 
 
+def _gtts_mp3_sync(text: str) -> bytes:
+    buffer = io.BytesIO()
+    tts = gTTS(text=text, lang="id")
+    tts.write_to_fp(buffer)
+    return buffer.getvalue()
+
+
+async def _gtts_mp3(text: str) -> bytes:
+    return await asyncio.to_thread(_gtts_mp3_sync, text)
+
+
 async def synthesize_speech_base64(
     text: str,
     voice: str = "id-ID-GadisNeural",
-    provider: str = "edge",
+    provider: str = "fish_audio",
 ) -> str:
-    """Generate MP3 speech in memory and return a base64 data URI."""
-    audio_bytes: bytes
-    if provider == "fish_audio":
-        try:
-            audio_bytes = await _fish_audio_mp3(text)
-        except Exception:
-            # Fallback ke Edge-TTS jika Fish Audio sedang limit/error
-            audio_bytes = await _edge_tts_mp3(text, voice)
+    """Generate MP3 speech in memory with automatic fallback across providers."""
+    if provider == "gtts":
+        order = ["gtts", "fish_audio", "edge"]
+    elif provider == "edge":
+        order = ["edge", "fish_audio", "gtts"]
     else:
-        audio_bytes = await _edge_tts_mp3(text, voice)
+        order = ["fish_audio", "gtts", "edge"]
 
-    encoded = base64.b64encode(audio_bytes).decode("ascii")
-    return f"data:audio/mp3;base64,{encoded}"
+    last_err: Exception | None = None
+    for p in order:
+        try:
+            if p == "fish_audio":
+                audio_bytes = await _fish_audio_mp3(text)
+            elif p == "gtts":
+                audio_bytes = await _gtts_mp3(text)
+            else:
+                audio_bytes = await _edge_tts_mp3(text, voice)
+            encoded = base64.b64encode(audio_bytes).decode("ascii")
+            return f"data:audio/mp3;base64,{encoded}"
+        except Exception as exc:
+            last_err = exc
+            continue
+
+    raise RuntimeError(f"Semua mesin TTS gagal: {last_err}")

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     default_tiktok_username: str = ""
     # Optional: Secret untuk webhook TikFinity
     webhook_secret: str = ""
-    default_tts_provider: str = "edge"
+    default_tts_provider: str = "fish_audio"
     tts_model: str = "fish-audio/s2.1-pro-free"
     default_voice: str = "id-ID-GadisNeural"
 
