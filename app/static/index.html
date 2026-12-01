@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok LIVE AI Reader — Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --border: #262b36;
+      --text: #e6e9ef;
+      --muted: #9aa4b2;
+      --accent: #fe2c55;
+      --teal: #25f4ee;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px;
+    }
+    .container { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: #1e232d; border: 1px solid var(--border);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; display: grid; gap: 12px; align-content: start;
+    }
+    .card h2 { margin: 0; font-size: 15px; color: var(--teal); }
+    label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+    input, select, button {
+      font: inherit; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f1115; color: var(--text);
+    }
+    button {
+      cursor: pointer; font-weight: 600; border: none;
+      background: var(--accent); color: #fff; transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #262b36; color: var(--text); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+    .check-row input { width: auto; }
+    .overlay-box {
+      background: #0f1115; border: 1px dashed var(--border);
+      border-radius: 8px; padding: 10px 12px; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      word-break: break-all;
+    }
+    .log {
+      max-height: 360px; overflow-y: auto; display: grid; gap: 8px;
+      background: #0f1115; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-size: 13px;
+    }
+    .log-item { padding: 8px 10px; border-radius: 8px; background: #171a21; border-left: 3px solid var(--border); }
+    .log-item.ai { border-left-color: var(--teal); }
+    .log-item.err { border-left-color: var(--err); color: #fca5a5; }
+    .log-meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>TikTok LIVE AI Reader</h1>
+        <div style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+          Penjawab pertanyaan penonton otomatis + suara Edge-TTS
+        </div>
+      </div>
+      <div class="badge">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Menghubungkan server...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Koneksi TikTok LIVE</h2>
+        <label>
+          Username TikTok (tanpa @)
+          <input id="usernameInput" type="text" placeholder="contoh: namastreamer" />
+        </label>
+        <div class="row">
+          <button id="connectBtn">Connect</button>
+          <button id="disconnectBtn" class="secondary">Disconnect</button>
+        </div>
+        <div style="font-size: 12px; color: var(--muted);">
+          Alternatif Webhook TikFinity: <code>/webhook/tikfinity</code>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Pengaturan AI & Suara</h2>
+        <label>
+          Mode Operasi
+          <select id="modeSelect">
+            <option value="ai_questions">Jawab Pertanyaan dengan AI + TTS</option>
+            <option value="read_all_plus_ai">Baca Semua Komentar + AI Jawab Pertanyaan</option>
+            <option value="tts_only">Baca Semua Komentar Saja (Tanpa AI)</option>
+          </select>
+        </label>
+        <label>
+          Mesin TTS (Suara)
+          <select id="ttsProviderSelect">
+            <option value="edge">Edge-TTS (Gratis &amp; Cepat)</option>
+            <option value="fish_audio">Fish Audio S2.1 Pro (Ekspresif via ciora.id)</option>
+          </select>
+        </label>
+        <label>
+          Suara Edge-TTS (Bahasa Indonesia)
+          <select id="voiceSelect">
+            <option value="id-ID-GadisNeural">Gadis (Wanita - Natural)</option>
+            <option value="id-ID-ArdiNeural">Ardi (Pria - Natural)</option>
+          </select>
+        </label>
+        <div class="row">
+          <label>
+            Cooldown per User (detik)
+            <input id="cooldownInput" type="number" min="0" max="120" value="10" />
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="readUsernameCheck" type="checkbox" checked />
+          Sebutkan nama penonton saat membaca
+        </label>
+        <button id="saveSettingsBtn" class="secondary">Simpan Pengaturan</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>3. URL Overlay OBS / TikTok LIVE Studio</h2>
+        <div class="overlay-box">
+          <span id="overlayUrl"></span>
+          <button id="copyOverlayBtn" class="secondary" style="flex: 0 0 auto;">Copy</button>
+        </div>
+        <div class="row">
+          <a id="openOverlayLink" target="_blank" style="text-decoration: none;">
+            <button type="button" class="secondary" style="width: 100%;">Buka Overlay</button>
+          </a>
+          <button id="toggleAudioBtn" type="button">Audio Dashboard: MATI</button>
+        </div>
+        <div style="font-size: 12px; color: var(--muted);">
+          Masukkan URL overlay ke OBS sebagai <b>Browser Source</b> (lebar 520, tinggi 240).
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>4. Tes Simulasi Pertanyaan</h2>
+        <label>
+          Nama Penonton
+          <input id="testUserInput" type="text" value="Budi" />
+        </label>
+        <label>
+          Komentar / Pertanyaan
+          <input id="testTextInput" type="text" placeholder="contoh: Bang kenapa langit warnanya biru?" />
+        </label>
+        <button id="sendTestBtn">Kirim Tes</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Live Log Komentar & Jawaban AI</h2>
+      <div id="logBox" class="log"></div>
+    </div>
+  </div>
+
+  <script>
+    const overlayUrl = `${location.origin}/overlay`;
+    document.getElementById("overlayUrl").textContent = overlayUrl;
+    document.getElementById("openOverlayLink").href = overlayUrl;
+
+    let dashboardAudioEnabled = false;
+    const audioQueue = [];
+    let isPlaying = false;
+
+    const toggleAudioBtn = document.getElementById("toggleAudioBtn");
+    toggleAudioBtn.addEventListener("click", () => {
+      dashboardAudioEnabled = !dashboardAudioEnabled;
+      toggleAudioBtn.textContent = dashboardAudioEnabled ? "Audio Dashboard: NYALA" : "Audio Dashboard: MATI";
+      if (dashboardAudioEnabled) {
+        const silent = new Audio();
+        silent.play().catch(() => {});
+      }
+    });
+
+    function playNextAudio() {
+      if (isPlaying || audioQueue.length === 0) return;
+      isPlaying = true;
+      const src = audioQueue.shift();
+      const audio = new Audio(src);
+      audio.onended = () => { isPlaying = false; playNextAudio(); };
+      audio.onerror = () => { isPlaying = false; playNextAudio(); };
+      audio.play().catch(() => { isPlaying = false; playNextAudio(); });
+    }
+
+    function addLog(meta, text, cls = "") {
+      const box = document.getElementById("logBox");
+      const el = document.createElement("div");
+      el.className = `log-item ${cls}`;
+      el.innerHTML = `<div class="log-meta"></div><div class="log-body"></div>`;
+      el.querySelector(".log-meta").textContent = meta;
+      el.querySelector(".log-body").textContent = text;
+      box.prepend(el);
+      while (box.children.length > 50) box.removeChild(box.lastChild);
+    }
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      let pingTimer = null;
+
+      ws.onopen = () => {
+        pingTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+        }, 25000);
+      };
+
+      ws.onmessage = (event) => {
+        if (event.data === "pong") return;
+        const data = JSON.parse(event.data);
+        if (data.type === "status") {
+          const dot = document.getElementById("statusDot");
+          const txt = document.getElementById("statusText");
+          if (data.connected) {
+            dot.classList.add("on");
+            txt.textContent = `Terhubung ke @${data.username}`;
+          } else {
+            dot.classList.remove("on");
+            txt.textContent = data.username ? `Menunggu @${data.username}...` : "Belum terhubung ke TikTok";
+          }
+          if (data.settings) {
+            document.getElementById("modeSelect").value = data.settings.mode;
+            document.getElementById("ttsProviderSelect").value = data.settings.tts_provider || "edge";
+            document.getElementById("voiceSelect").value = data.settings.voice;
+            document.getElementById("cooldownInput").value = data.settings.cooldown_seconds;
+            document.getElementById("readUsernameCheck").checked = data.settings.read_username;
+          }
+        } else if (data.type === "comment") {
+          addLog(`@${data.username} (${data.source})`, data.text);
+        } else if (data.type === "speech") {
+          if (data.kind === "ai_answer") {
+            addLog(`AI menjawab @${data.username}`, `${data.question} → ${data.answer}`, "ai");
+          }
+          if (dashboardAudioEnabled && data.audio) {
+            audioQueue.push(data.audio);
+            playNextAudio();
+          }
+        } else if (data.type === "error") {
+          addLog("Error", data.message, "err");
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingTimer) clearInterval(pingTimer);
+        document.getElementById("statusDot").classList.remove("on");
+        document.getElementById("statusText").textContent = "Koneksi server terputus, menyambung ulang...";
+        setTimeout(connectWS, 3000);
+      };
+    }
+
+    connectWS();
+
+    document.getElementById("connectBtn").addEventListener("click", async () => {
+      const username = document.getElementById("usernameInput").value.trim();
+      if (!username) return alert("Masukkan username TikTok dulu.");
+      const res = await fetch("/api/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || "Gagal connect");
+      }
+    });
+
+    document.getElementById("disconnectBtn").addEventListener("click", async () => {
+      await fetch("/api/disconnect", { method: "POST" });
+    });
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: document.getElementById("modeSelect").value,
+          tts_provider: document.getElementById("ttsProviderSelect").value,
+          voice: document.getElementById("voiceSelect").value,
+          cooldown_seconds: Number(document.getElementById("cooldownInput").value || 0),
+          read_username: document.getElementById("readUsernameCheck").checked,
+        }),
+      });
+      addLog("Sistem", "Pengaturan berhasil disimpan.");
+    });
+
+    document.getElementById("sendTestBtn").addEventListener("click", async () => {
+      const username = document.getElementById("testUserInput").value.trim() || "PenontonTest";
+      const text = document.getElementById("testTextInput").value.trim();
+      if (!text) return;
+      await fetch("/api/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, text }),
+      });
+      document.getElementById("testTextInput").value = "";
+    });
+
+    document.getElementById("copyOverlayBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(overlayUrl);
+      document.getElementById("copyOverlayBtn").textContent = "Copied!";
+      setTimeout(() => { document.getElementById("copyOverlayBtn").textContent = "Copy"; }, 1500);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok LIVE AI Overlay</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: transparent;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+    }
+    .wrap {
+      padding: 16px;
+      max-width: 520px;
+    }
+    .card {
+      background: rgba(15, 17, 21, 0.86);
+      border: 1px solid rgba(37, 244, 238, 0.45);
+      border-radius: 16px;
+      padding: 14px 18px;
+      color: #fff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .user {
+      font-size: 13px;
+      font-weight: 700;
+      color: #25f4ee;
+      margin-bottom: 4px;
+    }
+    .question {
+      font-size: 15px;
+      color: #e2e8f0;
+      margin-bottom: 8px;
+    }
+    .answer {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: #ffffff;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding-top: 8px;
+    }
+    #unlockBtn {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: #fe2c55;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <button id="unlockBtn">Klik untuk Aktifkan Suara</button>
+  <div class="wrap">
+    <div id="card" class="card">
+      <div id="userEl" class="user"></div>
+      <div id="questionEl" class="question"></div>
+      <div id="answerEl" class="answer"></div>
+    </div>
+  </div>
+
+  <script>
+    const card = document.getElementById("card");
+    const userEl = document.getElementById("userEl");
+    const questionEl = document.getElementById("questionEl");
+    const answerEl = document.getElementById("answerEl");
+    const unlockBtn = document.getElementById("unlockBtn");
+
+    const queue = [];
+    let playing = false;
+
+    unlockBtn.addEventListener("click", () => {
+      unlockBtn.style.display = "none";
+      const a = new Audio();
+      a.play().catch(() => {});
+      playNext();
+    });
+
+    function showCard(item) {
+      userEl.textContent = `@${item.username}`;
+      questionEl.textContent = item.question || "";
+      if (item.answer) {
+        answerEl.textContent = item.answer;
+        answerEl.style.display = "block";
+      } else {
+        answerEl.style.display = "none";
+      }
+      card.classList.add("visible");
+    }
+
+    function hideCard() {
+      card.classList.remove("visible");
+    }
+
+    function playNext() {
+      if (playing || queue.length === 0) return;
+      playing = true;
+      const item = queue.shift();
+      showCard(item);
+
+      if (!item.audio) {
+        setTimeout(() => {
+          hideCard();
+          playing = false;
+          playNext();
+        }, 4000);
+        return;
+      }
+
+      const audio = new Audio(item.audio);
+      audio.onended = () => {
+        setTimeout(() => {
+          hideCard();
+          playing = false;
+          playNext();
+        }, 800);
+      };
+      audio.onerror = () => {
+        hideCard();
+        playing = false;
+        playNext();
+      };
+      audio.play().catch(() => {
+        // Autoplay blocked in regular browser; show unlock button and re-queue item.
+        unlockBtn.style.display = "block";
+        queue.unshift(item);
+        playing = false;
+      });
+    }
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      let pingTimer = null;
+
+      ws.onopen = () => {
+        pingTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+        }, 25000);
+      };
+
+      ws.onmessage = (event) => {
+        if (event.data === "pong") return;
+        const data = JSON.parse(event.data);
+        if (data.type === "speech") {
+          queue.push(data);
+          playNext();
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingTimer) clearInterval(pingTimer);
+        setTimeout(connectWS, 3000);
+      };
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>
