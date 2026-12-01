@@ -85,11 +85,23 @@
 
     const queue = [];
     let playing = false;
+    let wakeLock = null;
+    const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+    async function enableWakeLock() {
+      if ("wakeLock" in navigator && !wakeLock) {
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => { wakeLock = null; });
+        } catch (_) {}
+      }
+    }
 
     unlockBtn.addEventListener("click", () => {
       unlockBtn.style.display = "none";
-      const a = new Audio();
+      const a = new Audio(SILENT_WAV);
       a.play().catch(() => {});
+      enableWakeLock();
       playNext();
     });
 

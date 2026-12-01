@@ -190,14 +190,35 @@
     let dashboardAudioEnabled = false;
     const audioQueue = [];
     let isPlaying = false;
+    let wakeLock = null;
+    const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+    async function enableWakeLock() {
+      if ("wakeLock" in navigator && !wakeLock) {
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => { wakeLock = null; });
+        } catch (_) {}
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && dashboardAudioEnabled) {
+        enableWakeLock();
+      }
+    });
 
     const toggleAudioBtn = document.getElementById("toggleAudioBtn");
     toggleAudioBtn.addEventListener("click", () => {
       dashboardAudioEnabled = !dashboardAudioEnabled;
       toggleAudioBtn.textContent = dashboardAudioEnabled ? "Audio Dashboard: NYALA" : "Audio Dashboard: MATI";
       if (dashboardAudioEnabled) {
-        const silent = new Audio();
+        const silent = new Audio(SILENT_WAV);
         silent.play().catch(() => {});
+        enableWakeLock();
+      } else if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
       }
     });
 
